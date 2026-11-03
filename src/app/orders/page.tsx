@@ -1,0 +1,10 @@
+import { currentUser } from "@/lib/security";
+import { prisma } from "@/lib/prisma";
+import Link from "next/link";
+export const dynamic="force-dynamic";
+export default async function Orders() {
+ const user=await currentUser();
+ if(!user) return <main className="mx-auto max-w-3xl px-5 py-16"><div className="glass rounded-2xl p-8">Sign in to view your orders. <Link className="gold" href="/login">Login →</Link></div></main>;
+ const orders=await prisma.order.findMany({where:{userId:user.id},include:{product:{include:{country:true}},submissions:true},orderBy:{createdAt:"desc"}}).catch(()=>[]);
+ return <main className="mx-auto max-w-5xl px-5 py-12"><h1 className="text-4xl font-black">My orders</h1><p className="mt-2 text-slate-400">All orders in this environment are demos.</p><div className="mt-8 space-y-4">{orders.map(o=><article className="glass rounded-2xl p-5" key={o.id}><div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs text-slate-500">{o.id}</p><h2 className="mt-1 text-xl font-bold">{o.product.country.name} · {o.product.displayId}</h2></div><span className="gold text-sm font-bold">{o.status}</span></div><p className="mt-3 text-sm text-slate-400">DEMO · ${(o.amountCents/100).toFixed(2)} {o.currency} · {o.createdAt.toLocaleString()}</p>{o.status==="PENDING"&&<form action="/api/payments/submit" method="post" className="mt-4 grid gap-3 md:grid-cols-[1fr_2fr_auto]"><input type="hidden" name="orderId" value={o.id}/><input className="field" name="reference" minLength={3} maxLength={120} required placeholder="Test reference (e.g. DEMO-REF-123)"/><input className="field" name="note" maxLength={500} placeholder="Optional note"/><button className="btn">Submit test reference</button></form>}{o.rejectionReason&&<p className="mt-3 text-sm text-red-300">Reason: {o.rejectionReason}</p>}</article>)}{orders.length===0&&<div className="glass rounded-2xl p-8 text-slate-400">No orders yet. <Link className="gold" href="/numbers">Browse listings</Link></div>}</div></main>;
+}
